@@ -1,8 +1,11 @@
 import streamlit as st
 import io
+import gdown
+import zipfile
 import torch
 import cv2
 import numpy as np
+from pathlib import Path
 from PIL import Image
 
 from config import (
@@ -18,9 +21,45 @@ st.set_page_config(
     layout="wide"
 )
 
+def download_model():
+    zip_path = MODEL_PATH.parent / "model.zip"
+    file_id = "1ndhdIddF0YsSpfrz7X7EDfvV5iwLga16"
+
+    if MODEL_PATH.exists():
+        return
+
+    with st.spinner("Downloading AI model..."):
+        downloaded = gdown.download(
+            id=file_id,
+            output=str(zip_path),
+            quiet=False
+        )
+
+        if not downloaded:
+            raise RuntimeError("Model download failed.")
+
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            model_file = next(
+                (
+                    name for name in archive.namelist()
+                    if Path(name).name == MODEL_PATH.name
+                ),
+                None
+            )
+   
+            if model_file is None:
+                raise RuntimeError("Model file not found inside ZIP.")
+
+            with archive.open(model_file) as source:
+                with open(MODEL_PATH, "wb") as target:
+                    target.write(source.read())
+
+        zip_path.unlink()
 
 @st.cache_resource
 def load_model():
+    download_model()
+
     checkpoint = torch.load(
         MODEL_PATH,
         map_location=DEVICE
